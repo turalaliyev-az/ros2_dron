@@ -1,0 +1,20 @@
+# Avtonom missiya parametrləri (mission_controller node-u).
+# waypoints: düz (flat) [x1,y1,z1, x2,y2,z2, ...] massiv, odom çərçivəsində.
+mission_controller:
+  ros__parameters:
+    auto_start: true            # launch olunanda missiya avtomatik başlasın
+    takeoff_altitude: 2.0       # qalxma hündürlüyü (m)
+    cruise_speed: 1.0           # maksimal üfüqi sürət (m/s)
+    descent_speed: 0.5          # enmə sürəti (m/s)
+    position_tolerance: 0.15    # waypoint-ə çatma toleransı (m)
+    kp_xy: 1.2                  # mövqe döngəsi P gain (üfüqi)
+    kp_z: 1.0                   # mövqe döngəsi P gain (şaquli)
+    kp_yaw: 1.5                 # yaw döngəsi P gain
+    yaw_setpoint: 0.0           # uçuş boyu saxlanılan yaw (rad)
+    geofence_radius: 12.0       # ev nöqtəsindən maksimal uzaqlıq (m)
+    max_altitude: 6.0           # maksimal hündürlük (m)
+    control_rate: 50.0          # nəzarət döngəsi tezliyi (Hz)
+    waypoints: [4.0, 0.0, 2.0,
+                4.0, 4.0, 2.0,
+                0.0, 4.0, 2.0,
+                0.0, 0.0, 2.0]

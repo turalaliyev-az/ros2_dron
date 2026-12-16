@@ -1,0 +1,115 @@
+<launch>
+  <!-- Kvadrokopter Gazebo Harmonic-də (ROS2 Jazzy) — TAM AVTONOM:
+         ros2 launch dron_gazebo sim.launch.xml [mode:=follow|mission]
+                                                [gui:=false] [rviz:=false]
+                                                [teleop:=true] [nvidia:=true]
+       mode:=follow (default) -> hədəf dron dairəvi marşrut uçur, izləyici
+                                 dron onu izləyir və lidar+depth kamera ilə
+                                 maneədən qaçır. Heç bir əl komandası lazım deyil.
+       mode:=mission          -> tək dron: qalxma, kvadrat marşrut, enmə
+       teleop:=true           -> klaviatura idarəsi ayrı xterm pəncərəsində
+                                 (avtonom node-larla qarışmaması üçün mode ilə
+                                 diqqətli olun; xterm quraşdırılmalıdır)
+       nvidia:=true           -> Intel+NVIDIA laptopda render NVIDIA GPU-da
+       Ayrı ROS domenində işlətmək tövsiyə olunur:
+         export ROS_DOMAIN_ID=72 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+       Eyni maşında başqa Gazebo simulyasiyaları ilə qarışmamaq üçün
+       GZ_PARTITION aşağıda ayrıca təyin olunub. -->
+  <arg name="gui" default="true"/>
+  <arg name="rviz" default="true"/>
+  <arg name="mode" default="follow"/>
+  <arg name="teleop" default="false"/>
+  <arg name="nvidia" default="false"/>
+  <arg name="snapshot_path" default=""/>
+
+  <let name="desc_share" value="$(find-pkg-share dron_description)"/>
+  <let name="share" value="$(find-pkg-share dron_gazebo)"/>
+  <set_env name="GZ_SIM_RESOURCE_PATH"
+           value="$(var desc_share)/models:$(env GZ_SIM_RESOURCE_PATH '')"/>
+  <!-- Gazebo transport-u digər simulyasiyalardan təcrid et (/clock qarışmasın) -->
+  <set_env name="GZ_PARTITION" value="dron"/>
+  <set_env name="__NV_PRIME_RENDER_OFFLOAD" value="1" if="$(var nvidia)"/>
+  <set_env name="__GLX_VENDOR_LIBRARY_NAME" value="nvidia" if="$(var nvidia)"/>
+  <set_env name="__EGL_VENDOR_LIBRARY_FILENAMES" value="/usr/share/glvnd/egl_vendor.d/10_nvidia.json"
+           if="$(var nvidia)"/>
+
+  <let name="gz_args" value="-r $(var share)/worlds/dron_world.sdf" if="$(var gui)"/>
+  <let name="gz_args" value="-r -s $(var share)/worlds/dron_world.sdf" unless="$(var gui)"/>
+  <include file="$(find-pkg-share ros_gz_sim)/launch/gz_sim.launch.py">
+    <arg name="gz_args" value="$(var gz_args)"/>
+  </include>
+
+  <node pkg="ros_gz_bridge" exec="parameter_bridge" name="gz_bridge" output="log">
+    <param name="config_file" value="$(var share)/config/bridge.yaml"/>
+    <param name="use_sim_time" value="true"/>
+  </node>
+
+  <node pkg="robot_state_publisher" exec="robot_state_publisher" name="robot_state_publisher">
+    <param name="robot_description" type="str"
+           value="$(command 'cat $(var desc_share)/urdf/dron.urdf')"/>
+    <param name="use_sim_time" value="true"/>
+  </node>
+
+  <!-- Sensor frame-ləri TF ağacında (RViz PointCloud2/Image üçün) -->
+  <node pkg="tf2_ros" exec="static_transform_publisher" name="lidar_tf"
+        args="--x 0 --y 0 --z 0.09 --frame-id base_link --child-frame-id dron/base_link/lidar">
+    <param name="use_sim_time" value="true"/>
+  </node>
+  <node pkg="tf2_ros" exec="static_transform_publisher" name="depth_tf"
+        args="--x 0.12 --y 0 --z 0 --roll 0 --pitch 0.17 --yaw 0 --frame-id base_link --child-frame-id dron/base_link/depth_camera">
+    <param name="use_sim_time" value="true"/>
+  </node>
+  <node pkg="tf2_ros" exec="static_transform_publisher" name="camera_tf"
+        args="--x 0.12 --y 0 --z 0.02 --roll 0 --pitch 0.17 --yaw 0 --frame-id base_link --child-frame-id dron/base_link/camera">
+    <param name="use_sim_time" value="true"/>
+  </node>
+
+  <!-- Follow rejimi: hədəf pilot + izləyici autopilot -->
+  <node pkg="robot_state_publisher" exec="robot_state_publisher" name="target_robot_state_publisher"
+        if="$(eval '\'$(var mode)\' == \'follow\'')">
+    <param name="robot_description" type="str"
+           value="$(command 'cat $(var desc_share)/urdf/dron_target.urdf')"/>
+    <param name="tf_prefix" value="dron_target"/>
+    <param name="use_sim_time" value="true"/>
+    <remap from="robot_description" to="dron_target/robot_description"/>
+  </node>
+  <node pkg="dron_control" exec="target_pilot" name="target_pilot" output="screen"
+        if="$(eval '\'$(var mode)\' == \'follow\'')">
+    <param name="use_sim_time" value="true"/>
+    <param from="$(var share)/config/follow.yaml"/>
+  </node>
+  <node pkg="dron_control" exec="follow_controller" name="follow_controller" output="screen"
+        if="$(eval '\'$(var mode)\' == \'follow\'')">
+    <param name="use_sim_time" value="true"/>
+    <param from="$(var share)/config/follow.yaml"/>
+  </node>
+  <node pkg="dron_control" exec="target_detector" name="target_detector" output="screen"
+        if="$(eval '\'$(var mode)\' == \'follow\'')">
+    <param name="use_sim_time" value="true"/>
+    <param from="$(var share)/config/follow.yaml"/>
+    <param name="snapshot_path" value="$(var snapshot_path)"/>
+  </node>
+  <node pkg="dron_control" exec="cloud_colorizer" name="cloud_colorizer" output="screen"
+        if="$(eval '\'$(var mode)\' == \'follow\'')">
+    <param name="use_sim_time" value="true"/>
+  </node>
+
+  <!-- Mission rejimi: tək dron avtonom marşrut -->
+  <node pkg="dron_control" exec="mission_controller" name="mission_controller" output="screen"
+        if="$(eval '\'$(var mode)\' == \'mission\'')">
+    <param name="use_sim_time" value="true"/>
+    <param from="$(var share)/config/mission.yaml"/>
+  </node>
+
+  <!-- ros2 launch node-lara TTY vermir; teleop raw klaviatura oxuyur,
+       ona görə ayrıca xterm pəncərəsində işə salınır -->
+  <node pkg="dron_control" exec="teleop_keyboard" name="teleop_keyboard" output="screen"
+        launch-prefix="xterm -e" if="$(var teleop)">
+    <param name="use_sim_time" value="true"/>
+  </node>
+
+  <node pkg="rviz2" exec="rviz2" name="dron_rviz" output="log" args="-d $(var share)/rviz/dron.rviz"
+        if="$(var rviz)">
+    <param name="use_sim_time" value="true"/>
+  </node>
+</launch>

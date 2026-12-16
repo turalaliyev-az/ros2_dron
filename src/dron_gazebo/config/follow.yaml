@@ -1,0 +1,44 @@
+# Follow rejimi parametrləri: hədəf pilot + izləyici autopilot.
+# obstacles: düz [x1,y1,r1, x2,y2,r2, ...] — dünyadakı maneələr (target üçün).
+target_pilot:
+  ros__parameters:
+    center_x: 2.0
+    center_y: 2.0
+    radius: 3.0
+    altitude: 2.2
+    speed: 1.0                # hədəfin dairəvi sürəti (m/s)
+    altitude_amplitude: 0.4   # hündürlük variasiyası (m)
+    kp: 1.5
+    avoid_gain: 0.8
+    avoid_margin: 1.2
+    obstacles: [5.7, 2.0, 0.2,
+                2.0, 5.7, 0.2,
+                -1.7, 2.0, 0.2,
+                2.0, -1.7, 0.2,
+                3.2, 3.2, 0.2]
+
+follow_controller:
+  ros__parameters:
+    auto_start: true
+    follow_distance: 2.5      # hədəfdən geridə məsafə (m)
+    follow_height: 0.5        # hədəfdən yuxarı məsafə (m)
+    takeoff_altitude: 2.0
+    kp: 1.2
+    kp_yaw: 1.5
+    max_speed: 3.0            # izləyicinin maksimal sürəti (m/s)
+    avoid_influence_radius: 1.8   # maneə təsir radiusu (m)
+    avoid_repulsion_gain: 0.5
+    avoid_max_speed: 1.5
+    avoid_stop_distance: 0.9      # bu məsafədə irəli hərəkət kəsilir
+    geofence_radius: 15.0
+    max_altitude: 6.0
+    descent_speed: 0.5
+    control_rate: 50.0
+
+target_detector:
+  ros__parameters:
+    # snapshot_path launch arqumentindən gəlir (snapshot_path:=/path)
+    lock_frames: 5            # bu qədər ardıcıl deteksiyadan sonra LOCKED
+    unlock_frames: 15         # bu qədər itkidən sonra SEARCHING
+    min_area: 40.0            # minimal blob sahəsi (piksel)
+    target_body_width: 0.24   # məsafə təxmini üçün hədəf gövdə eni (m)
