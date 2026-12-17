@@ -5,9 +5,15 @@
 -->
 <sdf version="1.9">
   <world name="dron_world">
-    <physics name="1ms" type="ignored">
+    <!-- DART: ODE böyük koordinatlarda (1000 m) collision space
+         integer overflow ilə abort edir -->
+    <physics name="1ms" type="dart">
       <max_step_size>0.001</max_step_size>
       <real_time_factor>1.0</real_time_factor>
+      <dart>
+        <!-- ODE detector daxilində də eyni overflow var; bullet təhlükəsizdir -->
+        <collision_detector>bullet</collision_detector>
+      </dart>
     </physics>
 
     <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
@@ -170,6 +176,18 @@
     <include>
       <uri>model://dron_target</uri>
       <pose>2 2 0.06 0 0 0</pose>
+    </include>
+    <include>
+      <uri>model://dron_interceptor</uri>
+      <pose>-5 -5 0.06 0 0 0</pose>
+    </include>
+    <include>
+      <uri>model://dron_target2</uri>
+      <pose>30 10 0.06 0 0 0</pose>
+    </include>
+    <include>
+      <uri>model://dron_target3</uri>
+      <pose>-25 20 0.06 0 0 0</pose>
     </include>
   </world>
 </sdf>

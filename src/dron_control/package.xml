@@ -20,6 +20,8 @@
   <depend>tf2_geometry_msgs</depend>
   <depend>vision_msgs</depend>
   <depend>opencv</depend>
+  <depend>gz_transport_vendor</depend>
+  <depend>gz_msgs_vendor</depend>
 
   <export>
     <build_type>ament_cmake</build_type>

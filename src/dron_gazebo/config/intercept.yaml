@@ -1,0 +1,15 @@
+# İnterseptor FPV rejimi parametrləri.
+# target_odom_topic/target_kill_topic dəyişdirilərək HƏR HANSI drona
+# kilidlənmək olar (məs. /dron/odom + /dron/kill — follower üçün kill
+# mexanizmi lazımdır, hazırda yalnız target_pilot dəstəkləyir).
+interceptor_controller:
+  ros__parameters:
+    target_odom_topic: "/dron_target/odom"
+    target_kill_topic: "/dron_target/kill"
+    max_speed: 8.0            # FPV sürət limiti (m/s)
+    takeoff_altitude: 2.5
+    lead_factor: 1.0          # qabaqlama guidance çarpanı
+    hit_distance: 0.45        # bu məsafədə HIT (toqquşma)
+    avoid_radius: 1.6         # yüngül maneə qaçması radiusu (m)
+    avoid_gain: 2.0
+    control_rate: 100.0

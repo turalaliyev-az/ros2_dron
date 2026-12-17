@@ -19,6 +19,8 @@
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/camera_info.hpp>
 #include <sensor_msgs/msg/image.hpp>
+#include <std_msgs/msg/float64_multi_array.hpp>
+#include <std_msgs/msg/string.hpp>
 #include <vision_msgs/msg/detection2_d.hpp>
 #include <vision_msgs/msg/detection2_d_array.hpp>
 
@@ -51,6 +53,19 @@ public:
     img_sub_ = create_subscription<sensor_msgs::msg::Image>(
       "/dron/camera/image", rclcpp::SensorDataQoS(),
       [this](sensor_msgs::msg::Image::SharedPtr msg) {on_image(*msg);});
+
+    const auto hud_status_topic = declare_parameter<std::string>("hud_status_topic", "");
+    const auto hud_stats_topic = declare_parameter<std::string>("hud_stats_topic", "");
+    if (!hud_status_topic.empty()) {
+      hud_status_sub_ = create_subscription<std_msgs::msg::String>(
+        hud_status_topic, 10,
+        [this](std_msgs::msg::String::SharedPtr msg) {hud_status_ = msg->data;});
+    }
+    if (!hud_stats_topic.empty()) {
+      hud_stats_sub_ = create_subscription<std_msgs::msg::Float64MultiArray>(
+        hud_stats_topic, 10,
+        [this](std_msgs::msg::Float64MultiArray::SharedPtr msg) {hud_stats_ = msg->data;});
+    }
 
     RCLCPP_INFO(get_logger(), "Target detector ready (HSV cyan segmentation)");
   }
@@ -161,6 +176,27 @@ private:
       cv::FONT_HERSHEY_SIMPLEX, 0.7,
       locked_ ? cv::Scalar(0, 255, 0) : cv::Scalar(120, 120, 120), 2);
 
+    // HUD: status + telemetriya (parametrlə topic verilibsə)
+    if (!hud_status_.empty() || hud_stats_.size() >= 5) {
+      const int bw = 330, bh = 64;
+      const int bx = 8, by = static_cast<int>(msg.height) - bh - 8;
+      cv::rectangle(out, cv::Point(bx, by), cv::Point(bx + bw, by + bh), cv::Scalar(0, 0, 0), -1);
+      cv::rectangle(out, cv::Point(bx, by), cv::Point(bx + bw, by + bh), cv::Scalar(0, 255, 0), 1);
+      cv::putText(
+        out, hud_status_, cv::Point(bx + 8, by + 24),
+        cv::FONT_HERSHEY_SIMPLEX, 0.55, cv::Scalar(0, 255, 0), 1);
+      char line[128];
+      std::snprintf(
+        line, sizeof(line), "d=%.1fm v=%.1fm/s alt=%.0fm alive=%.0f",
+        hud_stats_.size() >= 5 ? hud_stats_[0] : 0.0,
+        hud_stats_.size() >= 5 ? hud_stats_[2] : 0.0,
+        hud_stats_.size() >= 5 ? hud_stats_[3] : 0.0,
+        hud_stats_.size() >= 5 ? hud_stats_[4] : 0.0);
+      cv::putText(
+        out, line, cv::Point(bx + 8, by + 50),
+        cv::FONT_HERSHEY_SIMPLEX, 0.55, cv::Scalar(255, 255, 255), 1);
+    }
+
     sensor_msgs::msg::Image out_msg;
     out_msg.header = msg.header;
     out_msg.height = msg.height;
@@ -193,11 +229,15 @@ private:
   int hits_{0}, misses_{0};
   bool locked_{false};
   long frame_{0};
+  std::string hud_status_{"NO HUD"};
+  std::vector<double> hud_stats_;
 
   rclcpp::Publisher<vision_msgs::msg::Detection2DArray>::SharedPtr det_pub_;
   rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr img_pub_;
   rclcpp::Subscription<sensor_msgs::msg::CameraInfo>::SharedPtr info_sub_;
   rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr img_sub_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr hud_status_sub_;
+  rclcpp::Subscription<std_msgs::msg::Float64MultiArray>::SharedPtr hud_stats_sub_;
 };
 
 }  // namespace dron_control

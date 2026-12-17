@@ -168,6 +168,84 @@ ros2 service call /follow_controller/land std_srvs/srv/Trigger "{}"  # izləyici
 ros2 service call /follow_controller/start std_srvs/srv/Trigger "{}" # yenidən başlat
 ```
 
+## Intercept rejimi (FPV interseptor — göydə vurma)
+
+```bash
+ros2 launch dron_gazebo sim.launch.xml mode:=intercept
+```
+
+Tam avtonom ssenari:
+
+1. Hədəf dron (2,2)-də qalxıb dairəvi marşrut uçur (1.0 m/s).
+2. **FPV interseptor** (qara/qırmızı, yüngül ~1.06 kq, sürət limiti 10 m/s,
+   təcillənmə 8 m/s²) (-5,-5)-dən qalxır, hədəfə **kilidlənir** və
+   lead-guidance ilə üzərinə gedir (maks 8 m/s).
+3. FPV kamerasında hədəf bbox + `TARGET LOCKED` overlay görünür
+   (`/dron_interceptor/camera/detections`, RViz "FPV (target lock)").
+4. Terminal mərhələdə (<2.5 m) birbaşa hədəfə yönəlir, sürət məsafə ilə
+   miqyaslanır (overshoot yoxdur); 0.45 m-də **HIT**: hədəfin motorları
+   söndürülür (`/dron_target/kill`) — hər iki dron yerə düşür.
+5. Lidar ilə yüngül maneə qaçması var (1.6 m); terminal mərhələdə söndürülür
+   (hədəfin özü lidar üçün maneə görünür).
+
+Telemetriya:
+
+```bash
+ros2 topic echo /dron_interceptor/status   # PURSUE dist=X closing=Y
+ros2 topic echo /dron_interceptor/stats    # [dist, closing, speed, t_go]
+```
+
+Log-da: `HIT! Target destroyed in X s, closing speed Y m/s`.
+
+Parametrlər: `config/intercept.yaml` — `max_speed`, `hit_distance`,
+`lead_factor`, `avoid_radius`. `target_namespaces` siyahısı ilə hədəf
+seçimi (kill mexanizmi `target_pilot`-dadır).
+
+Qeyd: bir launch = bir intercept. Təkrar üçün launch-u yenidən başladın.
+
+## Swarm rejimi (bir neçə drona qarşı, ~1000 m)
+
+```bash
+ros2 launch dron_gazebo sim.launch.xml mode:=swarm
+```
+
+- **3 hədəf dron** (dron_target, dron_target2, dron_target3) ~1000/1010/990 m
+  hündürlükdə fərqli mərkəzlərdə dairəvi marşrut uçur (2-3 m/s).
+- İnterseptor 30 m/s ilə 1000 m-ə dırmaşır, sonra **ən yaxın canlı hədəfi**
+  seçib vurur (12 m/s), növbətiyə keçir; hamısı bitəndə havada qalır
+  (`kamikaze=false`).
+- Engagement ~900-1100 m bandında baş verir (agressiv manevrlərdə təcillənmə
+  doymasına görə keçici hündürlük sapmaları olur).
+- FPV lock overlay + RViz swarm config (interseptoru izləyən orbit view).
+
+Telemetriya: `/dron_interceptor/status` (`alive=N`), `/dron_interceptor/stats`
+([dist, closing, speed, alt, alive]). Log: `HIT target N! ... K left`,
+`ALL TARGETS DESTROYED`.
+
+Parametrlər launch-da inline (swarm branch): hədəf mərkəz/radius/sürət/
+hündürlük, `target_namespaces`, `kamikaze`, `max_speed`, `climb_speed`.
+Hədəf sayını artırmaq üçün: yeni model namespace-i + bridge + pilot node +
+`target_namespaces` siyahısı.
+
+## Vizualizasiya (anlaşıqlı görüntü)
+
+- **Gazebo chase-cam**: `gui_track` node-u `/gui/track` (CameraTrack,
+  FOLLOW_LOOK_AT) ilə GUI kamerasını drona izlətdirir — 1000 m-də belə
+  dron arxadan/yuxarıdan aydın görünür (offset -12 m, +6 m).
+- **3D etiketlər (RViz)**: hər hədəfə cyan sfera + "TARGET n", vurulana
+  qırmızı + "DESTROYED n", interseptora "INTERCEPTOR" + status mətni
+  (state, dist, speed, alt, alive) — `/dron_interceptor/markers`.
+- **FPV HUD**: kamera overlay-ində yaşıl çərçivəli panel: status sətri +
+  `d=..m v=..m/s alt=..m alive=..` (`hud_status_topic`/`hud_stats_topic`
+  parametrləri ilə).
+- **RViz**: orbit view dronu izləyir (Target Frame), yaxın məsafə (30 m),
+  qalın trayektoriya (0.12 m) və iri lidar nöqtələri (0.08 m).
+- **Uçuş profili**: sqrt əyləcləmə (takeoff) — yüksək sürətli dırmaşmada
+  hündürlük overshoot/ossilyasiyası yoxdur (~1000 m sabit).
+- **Fizika**: world-də `type="dart"` + `<dart><collision_detector>bullet` —
+  ODE (və DART-ın daxili ODE detector-u) ~1000 m koordinatlarda collision
+  assertion ilə serveri abort edirdi; bullet təhlükəsizdir.
+
 ## Teleop klaviaturaları
 
 | Klaviatura | Hərəkət |

@@ -1,12 +1,16 @@
 <launch>
   <!-- Kvadrokopter Gazebo Harmonic-də (ROS2 Jazzy) — TAM AVTONOM:
-         ros2 launch dron_gazebo sim.launch.xml [mode:=follow|mission]
+         ros2 launch dron_gazebo sim.launch.xml [mode:=follow|mission|intercept]
                                                 [gui:=false] [rviz:=false]
                                                 [teleop:=true] [nvidia:=true]
        mode:=follow (default) -> hədəf dron dairəvi marşrut uçur, izləyici
                                  dron onu izləyir və lidar+depth kamera ilə
                                  maneədən qaçır. Heç bir əl komandası lazım deyil.
        mode:=mission          -> tək dron: qalxma, kvadrat marşrut, enmə
+       mode:=intercept        -> FPV interseptor hədəfə kilidlənib yüksək
+                                 sürətlə üzərinə gedir və göydə vurur (HIT)
+       mode:=swarm            -> 3 hədəf dron ~1000 m hündürlükdə; interseptor
+                                 ən yaxından başlayaraq ardıcıl vurur
        teleop:=true           -> klaviatura idarəsi ayrı xterm pəncərəsində
                                  (avtonom node-larla qarışmaması üçün mode ilə
                                  diqqətli olun; xterm quraşdırılmalıdır)
@@ -44,7 +48,8 @@
     <param name="use_sim_time" value="true"/>
   </node>
 
-  <node pkg="robot_state_publisher" exec="robot_state_publisher" name="robot_state_publisher">
+  <node pkg="robot_state_publisher" exec="robot_state_publisher" name="robot_state_publisher"
+        if="$(eval '\'$(var mode)\' != \'intercept\'')">
     <param name="robot_description" type="str"
            value="$(command 'cat $(var desc_share)/urdf/dron.urdf')"/>
     <param name="use_sim_time" value="true"/>
@@ -52,15 +57,28 @@
 
   <!-- Sensor frame-ləri TF ağacında (RViz PointCloud2/Image üçün) -->
   <node pkg="tf2_ros" exec="static_transform_publisher" name="lidar_tf"
-        args="--x 0 --y 0 --z 0.09 --frame-id base_link --child-frame-id dron/base_link/lidar">
+        args="--x 0 --y 0 --z 0.09 --frame-id base_link --child-frame-id dron/base_link/lidar"
+        if="$(eval '\'$(var mode)\' != \'intercept\'')">
     <param name="use_sim_time" value="true"/>
   </node>
   <node pkg="tf2_ros" exec="static_transform_publisher" name="depth_tf"
-        args="--x 0.12 --y 0 --z 0 --roll 0 --pitch 0.17 --yaw 0 --frame-id base_link --child-frame-id dron/base_link/depth_camera">
+        args="--x 0.12 --y 0 --z 0 --roll 0 --pitch 0.17 --yaw 0 --frame-id base_link --child-frame-id dron/base_link/depth_camera"
+        if="$(eval '\'$(var mode)\' != \'intercept\'')">
     <param name="use_sim_time" value="true"/>
   </node>
   <node pkg="tf2_ros" exec="static_transform_publisher" name="camera_tf"
-        args="--x 0.12 --y 0 --z 0.02 --roll 0 --pitch 0.17 --yaw 0 --frame-id base_link --child-frame-id dron/base_link/camera">
+        args="--x 0.12 --y 0 --z 0.02 --roll 0 --pitch 0.17 --yaw 0 --frame-id base_link --child-frame-id dron/base_link/camera"
+        if="$(eval '\'$(var mode)\' != \'intercept\'')">
+    <param name="use_sim_time" value="true"/>
+  </node>
+  <node pkg="tf2_ros" exec="static_transform_publisher" name="interceptor_lidar_tf"
+        args="--x 0 --y 0 --z 0.09 --frame-id dron_interceptor/base_link --child-frame-id dron_interceptor/base_link/lidar"
+        if="$(eval '\'$(var mode)\' == \'intercept\' or \'$(var mode)\' == \'swarm\'')">
+    <param name="use_sim_time" value="true"/>
+  </node>
+  <node pkg="tf2_ros" exec="static_transform_publisher" name="interceptor_camera_tf"
+        args="--x 0.12 --y 0 --z 0.02 --roll 0 --pitch 0.17 --yaw 0 --frame-id dron_interceptor/base_link --child-frame-id dron_interceptor/base_link/camera"
+        if="$(eval '\'$(var mode)\' == \'intercept\' or \'$(var mode)\' == \'swarm\'')">
     <param name="use_sim_time" value="true"/>
   </node>
 
@@ -73,8 +91,8 @@
     <param name="use_sim_time" value="true"/>
     <remap from="robot_description" to="dron_target/robot_description"/>
   </node>
-  <node pkg="dron_control" exec="target_pilot" name="target_pilot" output="screen"
-        if="$(eval '\'$(var mode)\' == \'follow\'')">
+  <node pkg="dron_control" exec="target_pilot" name="target_pilot" namespace="dron_target"
+        output="screen" if="$(eval '\'$(var mode)\' == \'follow\'')">
     <param name="use_sim_time" value="true"/>
     <param from="$(var share)/config/follow.yaml"/>
   </node>
@@ -88,10 +106,131 @@
     <param name="use_sim_time" value="true"/>
     <param from="$(var share)/config/follow.yaml"/>
     <param name="snapshot_path" value="$(var snapshot_path)"/>
+    <param name="hud_status_topic" value="/dron/follow_status"/>
+    <param name="hud_stats_topic" value="/dron/follow_stats"/>
   </node>
   <node pkg="dron_control" exec="cloud_colorizer" name="cloud_colorizer" output="screen"
         if="$(eval '\'$(var mode)\' == \'follow\'')">
     <param name="use_sim_time" value="true"/>
+  </node>
+
+  <!-- Intercept/swarm rejimi: FPV interseptor + hədəf pilot(lar) -->
+  <node pkg="robot_state_publisher" exec="robot_state_publisher" name="robot_state_publisher"
+        if="$(eval '\'$(var mode)\' == \'intercept\' or \'$(var mode)\' == \'swarm\'')">
+    <param name="robot_description" type="str"
+           value="$(command 'cat $(var desc_share)/urdf/dron_interceptor.urdf')"/>
+    <param name="use_sim_time" value="true"/>
+  </node>
+  <node pkg="robot_state_publisher" exec="robot_state_publisher" name="target_robot_state_publisher"
+        if="$(eval '\'$(var mode)\' == \'intercept\' or \'$(var mode)\' == \'swarm\'')">
+    <param name="robot_description" type="str"
+           value="$(command 'cat $(var desc_share)/urdf/dron_target.urdf')"/>
+    <param name="tf_prefix" value="dron_target"/>
+    <param name="use_sim_time" value="true"/>
+    <remap from="robot_description" to="dron_target/robot_description"/>
+  </node>
+  <node pkg="dron_control" exec="target_pilot" name="target_pilot" namespace="dron_target"
+        output="screen" if="$(eval '\'$(var mode)\' == \'intercept\'')">
+    <param name="use_sim_time" value="true"/>
+    <param from="$(var share)/config/follow.yaml"/>
+  </node>
+  <node pkg="dron_control" exec="interceptor_controller" name="interceptor_controller" output="screen"
+        if="$(eval '\'$(var mode)\' == \'intercept\'')">
+    <param name="use_sim_time" value="true"/>
+    <param from="$(var share)/config/intercept.yaml"/>
+  </node>
+  <node pkg="dron_control" exec="target_detector" name="interceptor_detector" output="screen"
+        if="$(eval '\'$(var mode)\' == \'intercept\' or \'$(var mode)\' == \'swarm\'')">
+    <param name="use_sim_time" value="true"/>
+    <param name="snapshot_path" value="$(var snapshot_path)"/>
+    <remap from="/dron/camera/image" to="/dron_interceptor/camera/image"/>
+    <remap from="/dron/camera/camera_info" to="/dron_interceptor/camera/camera_info"/>
+    <remap from="/dron/camera/detections" to="/dron_interceptor/camera/detections"/>
+    <remap from="/dron/target_detection" to="/dron_interceptor/target_detection"/>
+    <param name="hud_status_topic" value="/dron_interceptor/status"/>
+    <param name="hud_stats_topic" value="/dron_interceptor/stats"/>
+  </node>
+
+  <!-- Gazebo GUI chase-cam: kamera dronu izləyir (1000 m-də belə görünür) -->
+  <node pkg="dron_control" exec="gui_track" name="gui_track" output="screen"
+        if="$(eval '\'$(var mode)\' == \'follow\'')">
+    <param name="entity" value="dron"/>
+    <param name="offset_x" value="-8.0"/>
+    <param name="offset_z" value="4.0"/>
+  </node>
+  <node pkg="dron_control" exec="gui_track" name="gui_track" output="screen"
+        if="$(eval '\'$(var mode)\' == \'intercept\' or \'$(var mode)\' == \'swarm\'')">
+    <param name="entity" value="dron_interceptor"/>
+    <param name="offset_x" value="-12.0"/>
+    <param name="offset_z" value="6.0"/>
+  </node>
+
+  <!-- Swarm rejimi: 3 hədəf ~1000 m-də, interseptor ardıcıl vurur -->
+  <node pkg="dron_control" exec="target_pilot" name="target_pilot" namespace="dron_target"
+        output="screen" if="$(eval '\'$(var mode)\' == \'swarm\'')">
+    <param name="use_sim_time" value="true"/>
+    <param name="center_x" value="0.0"/>
+    <param name="center_y" value="0.0"/>
+    <param name="radius" value="10.0"/>
+    <param name="altitude" value="1000.0"/>
+    <param name="speed" value="2.5"/>
+    <param name="climb_speed" value="25.0"/>
+    <param name="altitude_amplitude" value="3.0"/>
+    <param name="obstacles" type="yaml" value="[10000.0, 10000.0, 0.2]"/>
+    <param name="publish_markers" value="false"/>
+  </node>
+  <node pkg="dron_control" exec="target_pilot" name="target_pilot" namespace="dron_target2"
+        output="screen" if="$(eval '\'$(var mode)\' == \'swarm\'')">
+    <param name="use_sim_time" value="true"/>
+    <param name="center_x" value="40.0"/>
+    <param name="center_y" value="15.0"/>
+    <param name="radius" value="12.0"/>
+    <param name="altitude" value="1010.0"/>
+    <param name="speed" value="3.0"/>
+    <param name="climb_speed" value="25.0"/>
+    <param name="altitude_amplitude" value="4.0"/>
+    <param name="obstacles" type="yaml" value="[10000.0, 10000.0, 0.2]"/>
+    <param name="publish_markers" value="false"/>
+  </node>
+  <node pkg="dron_control" exec="target_pilot" name="target_pilot" namespace="dron_target3"
+        output="screen" if="$(eval '\'$(var mode)\' == \'swarm\'')">
+    <param name="use_sim_time" value="true"/>
+    <param name="center_x" value="-30.0"/>
+    <param name="center_y" value="25.0"/>
+    <param name="radius" value="9.0"/>
+    <param name="altitude" value="990.0"/>
+    <param name="speed" value="2.0"/>
+    <param name="climb_speed" value="25.0"/>
+    <param name="altitude_amplitude" value="3.0"/>
+    <param name="obstacles" type="yaml" value="[10000.0, 10000.0, 0.2]"/>
+    <param name="publish_markers" value="false"/>
+  </node>
+  <node pkg="robot_state_publisher" exec="robot_state_publisher" name="target2_robot_state_publisher"
+        if="$(eval '\'$(var mode)\' == \'swarm\'')">
+    <param name="robot_description" type="str"
+           value="$(command 'cat $(var desc_share)/urdf/dron_target2.urdf')"/>
+    <param name="tf_prefix" value="dron_target2"/>
+    <param name="use_sim_time" value="true"/>
+    <remap from="robot_description" to="dron_target2/robot_description"/>
+  </node>
+  <node pkg="robot_state_publisher" exec="robot_state_publisher" name="target3_robot_state_publisher"
+        if="$(eval '\'$(var mode)\' == \'swarm\'')">
+    <param name="robot_description" type="str"
+           value="$(command 'cat $(var desc_share)/urdf/dron_target3.urdf')"/>
+    <param name="tf_prefix" value="dron_target3"/>
+    <param name="use_sim_time" value="true"/>
+    <remap from="robot_description" to="dron_target3/robot_description"/>
+  </node>
+  <node pkg="dron_control" exec="interceptor_controller" name="interceptor_controller" output="screen"
+        if="$(eval '\'$(var mode)\' == \'swarm\'')">
+    <param name="use_sim_time" value="true"/>
+    <param name="target_namespaces" type="yaml" value="[dron_target, dron_target2, dron_target3]"/>
+    <param name="kamikaze" value="false"/>
+    <param name="max_speed" value="12.0"/>
+    <param name="takeoff_altitude" value="1000.0"/>
+    <param name="climb_speed" value="30.0"/>
+    <param name="hit_distance" value="0.6"/>
+    <param name="lead_factor" value="1.0"/>
   </node>
 
   <!-- Mission rejimi: tək dron avtonom marşrut -->
@@ -109,7 +248,17 @@
   </node>
 
   <node pkg="rviz2" exec="rviz2" name="dron_rviz" output="log" args="-d $(var share)/rviz/dron.rviz"
-        if="$(var rviz)">
+        if="$(eval '\'$(var rviz)\' == \'true\' and \'$(var mode)\' != \'intercept\' and \'$(var mode)\' != \'swarm\'')">
+    <param name="use_sim_time" value="true"/>
+  </node>
+  <node pkg="rviz2" exec="rviz2" name="dron_rviz" output="log"
+        args="-d $(var share)/rviz/dron_intercept.rviz"
+        if="$(eval '\'$(var rviz)\' == \'true\' and \'$(var mode)\' == \'intercept\'')">
+    <param name="use_sim_time" value="true"/>
+  </node>
+  <node pkg="rviz2" exec="rviz2" name="dron_rviz" output="log"
+        args="-d $(var share)/rviz/dron_swarm.rviz"
+        if="$(eval '\'$(var rviz)\' == \'true\' and \'$(var mode)\' == \'swarm\'')">
     <param name="use_sim_time" value="true"/>
   </node>
 </launch>

@@ -21,6 +21,10 @@ find_package(tf2 REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 find_package(vision_msgs REQUIRED)
 find_package(OpenCV REQUIRED)
+find_package(gz_transport_vendor REQUIRED)
+find_package(gz_msgs_vendor REQUIRED)
+find_package(gz-transport13 REQUIRED)
+find_package(gz-msgs10 REQUIRED)
 
 add_executable(mission_controller src/mission_controller.cpp)
 target_link_libraries(mission_controller
@@ -80,8 +84,27 @@ target_link_libraries(cloud_colorizer
   ${sensor_msgs_TARGETS}
 )
 
+add_executable(interceptor_controller src/interceptor_controller.cpp)
+target_link_libraries(interceptor_controller
+  rclcpp::rclcpp
+  ${geometry_msgs_TARGETS}
+  ${nav_msgs_TARGETS}
+  ${sensor_msgs_TARGETS}
+  ${std_msgs_TARGETS}
+  ${visualization_msgs_TARGETS}
+  tf2::tf2
+  tf2_geometry_msgs::tf2_geometry_msgs
+)
+
+add_executable(gui_track src/gui_track.cpp)
+target_link_libraries(gui_track
+  rclcpp::rclcpp
+  gz-transport13::gz-transport13
+  gz-msgs10::gz-msgs10
+)
+
 install(TARGETS mission_controller teleop_keyboard target_pilot follow_controller target_detector
-  cloud_colorizer
+  cloud_colorizer interceptor_controller gui_track
   DESTINATION lib/${PROJECT_NAME}
 )
 

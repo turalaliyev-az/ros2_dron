@@ -1,0 +1,307 @@
+<?xml version="1.0"?>
+<!--
+  Kvadrokopter "dron_target3" (X konfiqurasiyası, kütlə ~1.4 kq).
+  Fizika: MulticopterMotorModel (rotor thrust/drag) + MulticopterVelocityControl
+  (daxili stabilləşdirmə, body-frame sürət əmri). Xarici mövqe döngəsi
+  dron_target3_control/mission_controller C++ node-undadır.
+
+  Rotorlar: 0 ön-sağ (ccw), 1 arxa-sol (ccw), 2 ön-sol (cw), 3 arxa-sağ (cw).
+-->
+<sdf version="1.9">
+  <model name="dron_target3">
+    <static>false</static>
+    <self_collide>false</self_collide>
+
+    <link name="base_link">
+      <inertial>
+        <mass>1.2</mass>
+        <inertia>
+          <ixx>0.02125</ixx><iyy>0.02125</iyy><izz>0.0405</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <visual name="body">
+        <geometry><box><size>0.24 0.24 0.07</size></box></geometry>
+        <material>
+          <ambient>0.05 0.4 0.45 1</ambient>
+          <diffuse>0.1 0.8 0.85 1</diffuse>
+        </material>
+      </visual>
+      <visual name="arm_front">
+        <pose>0 0 0.01 0 0 0.785398</pose>
+        <geometry><box><size>0.48 0.04 0.025</size></box></geometry>
+        <material>
+          <ambient>0.3 0.3 0.33 1</ambient>
+          <diffuse>0.35 0.35 0.4 1</diffuse>
+        </material>
+      </visual>
+      <visual name="arm_rear">
+        <pose>0 0 0.01 0 0 -0.785398</pose>
+        <geometry><box><size>0.48 0.04 0.025</size></box></geometry>
+        <material>
+          <ambient>0.3 0.3 0.33 1</ambient>
+          <diffuse>0.35 0.35 0.4 1</diffuse>
+        </material>
+      </visual>
+      <visual name="camera_mount">
+        <pose>0.05 0 -0.045 0 0 0</pose>
+        <geometry><box><size>0.05 0.05 0.03</size></box></geometry>
+        <material>
+          <ambient>0.1 0.1 0.1 1</ambient>
+          <diffuse>0.1 0.1 0.1 1</diffuse>
+        </material>
+      </visual>
+      <collision name="body_collision">
+        <geometry><box><size>0.24 0.24 0.07</size></box></geometry>
+      </collision>
+
+      <sensor name="imu_sensor" type="imu">
+        <always_on>true</always_on>
+        <update_rate>200</update_rate>
+        <topic>/model/dron_target3/imu</topic>
+        <imu>
+          <angular_velocity>
+            <x><noise type="gaussian"><mean>0</mean><stddev>0.0002</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0</mean><stddev>0.0002</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0</mean><stddev>0.0002</stddev></noise></z>
+          </angular_velocity>
+          <linear_acceleration>
+            <x><noise type="gaussian"><mean>0</mean><stddev>0.017</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0</mean><stddev>0.017</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0</mean><stddev>0.017</stddev></noise></z>
+          </linear_acceleration>
+        </imu>
+      </sensor>
+    </link>
+
+    <link name="rotor_0">
+      <pose>0.17 -0.17 0.045 0 0 0</pose>
+      <inertial>
+        <mass>0.05</mass>
+        <inertia>
+          <ixx>0.000212</ixx><iyy>0.000212</iyy><izz>0.000423</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <visual name="prop">
+        <geometry><cylinder><radius>0.13</radius><length>0.012</length></cylinder></geometry>
+        <material>
+          <ambient>0.1 0.5 0.15 1</ambient>
+          <diffuse>0.15 0.7 0.2 1</diffuse>
+        </material>
+      </visual>
+      <collision name="prop_collision">
+        <geometry><cylinder><radius>0.13</radius><length>0.012</length></cylinder></geometry>
+      </collision>
+    </link>
+    <joint name="rotor_0_joint" type="revolute">
+      <parent>base_link</parent>
+      <child>rotor_0</child>
+      <axis><xyz>0 0 1</xyz><limit><effort>100</effort><velocity>1000</velocity></limit></axis>
+    </joint>
+
+    <link name="rotor_1">
+      <pose>-0.17 0.17 0.045 0 0 0</pose>
+      <inertial>
+        <mass>0.05</mass>
+        <inertia>
+          <ixx>0.000212</ixx><iyy>0.000212</iyy><izz>0.000423</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <visual name="prop">
+        <geometry><cylinder><radius>0.13</radius><length>0.012</length></cylinder></geometry>
+        <material>
+          <ambient>0.05 0.3 0.1 1</ambient>
+          <diffuse>0.1 0.45 0.15 1</diffuse>
+        </material>
+      </visual>
+      <collision name="prop_collision">
+        <geometry><cylinder><radius>0.13</radius><length>0.012</length></cylinder></geometry>
+      </collision>
+    </link>
+    <joint name="rotor_1_joint" type="revolute">
+      <parent>base_link</parent>
+      <child>rotor_1</child>
+      <axis><xyz>0 0 1</xyz><limit><effort>100</effort><velocity>1000</velocity></limit></axis>
+    </joint>
+
+    <link name="rotor_2">
+      <pose>0.17 0.17 0.045 0 0 0</pose>
+      <inertial>
+        <mass>0.05</mass>
+        <inertia>
+          <ixx>0.000212</ixx><iyy>0.000212</iyy><izz>0.000423</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <visual name="prop">
+        <geometry><cylinder><radius>0.13</radius><length>0.012</length></cylinder></geometry>
+        <material>
+          <ambient>0.1 0.5 0.15 1</ambient>
+          <diffuse>0.15 0.7 0.2 1</diffuse>
+        </material>
+      </visual>
+      <collision name="prop_collision">
+        <geometry><cylinder><radius>0.13</radius><length>0.012</length></cylinder></geometry>
+      </collision>
+    </link>
+    <joint name="rotor_2_joint" type="revolute">
+      <parent>base_link</parent>
+      <child>rotor_2</child>
+      <axis><xyz>0 0 1</xyz><limit><effort>100</effort><velocity>1000</velocity></limit></axis>
+    </joint>
+
+    <link name="rotor_3">
+      <pose>-0.17 -0.17 0.045 0 0 0</pose>
+      <inertial>
+        <mass>0.05</mass>
+        <inertia>
+          <ixx>0.000212</ixx><iyy>0.000212</iyy><izz>0.000423</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <visual name="prop">
+        <geometry><cylinder><radius>0.13</radius><length>0.012</length></cylinder></geometry>
+        <material>
+          <ambient>0.05 0.3 0.1 1</ambient>
+          <diffuse>0.1 0.45 0.15 1</diffuse>
+        </material>
+      </visual>
+      <collision name="prop_collision">
+        <geometry><cylinder><radius>0.13</radius><length>0.012</length></cylinder></geometry>
+      </collision>
+    </link>
+    <joint name="rotor_3_joint" type="revolute">
+      <parent>base_link</parent>
+      <child>rotor_3</child>
+      <axis><xyz>0 0 1</xyz><limit><effort>100</effort><velocity>1000</velocity></limit></axis>
+    </joint>
+
+    <plugin filename="gz-sim-multicopter-motor-model-system"
+            name="gz::sim::systems::MulticopterMotorModel">
+      <robotNamespace>dron_target3</robotNamespace>
+      <jointName>rotor_0_joint</jointName>
+      <linkName>rotor_0</linkName>
+      <turningDirection>ccw</turningDirection>
+      <timeConstantUp>0.0125</timeConstantUp>
+      <timeConstantDown>0.025</timeConstantDown>
+      <maxRotVelocity>1000</maxRotVelocity>
+      <motorConstant>8.54858e-06</motorConstant>
+      <momentConstant>0.016</momentConstant>
+      <commandSubTopic>gazebo/command/motor_speed</commandSubTopic>
+      <actuator_number>0</actuator_number>
+      <rotorDragCoefficient>8.06428e-05</rotorDragCoefficient>
+      <rollingMomentCoefficient>1e-06</rollingMomentCoefficient>
+      <motorSpeedPubTopic>motor_speed/0</motorSpeedPubTopic>
+      <rotorVelocitySlowdownSim>10</rotorVelocitySlowdownSim>
+      <motorType>velocity</motorType>
+    </plugin>
+    <plugin filename="gz-sim-multicopter-motor-model-system"
+            name="gz::sim::systems::MulticopterMotorModel">
+      <robotNamespace>dron_target3</robotNamespace>
+      <jointName>rotor_1_joint</jointName>
+      <linkName>rotor_1</linkName>
+      <turningDirection>ccw</turningDirection>
+      <timeConstantUp>0.0125</timeConstantUp>
+      <timeConstantDown>0.025</timeConstantDown>
+      <maxRotVelocity>1000</maxRotVelocity>
+      <motorConstant>8.54858e-06</motorConstant>
+      <momentConstant>0.016</momentConstant>
+      <commandSubTopic>gazebo/command/motor_speed</commandSubTopic>
+      <actuator_number>1</actuator_number>
+      <rotorDragCoefficient>8.06428e-05</rotorDragCoefficient>
+      <rollingMomentCoefficient>1e-06</rollingMomentCoefficient>
+      <motorSpeedPubTopic>motor_speed/1</motorSpeedPubTopic>
+      <rotorVelocitySlowdownSim>10</rotorVelocitySlowdownSim>
+      <motorType>velocity</motorType>
+    </plugin>
+    <plugin filename="gz-sim-multicopter-motor-model-system"
+            name="gz::sim::systems::MulticopterMotorModel">
+      <robotNamespace>dron_target3</robotNamespace>
+      <jointName>rotor_2_joint</jointName>
+      <linkName>rotor_2</linkName>
+      <turningDirection>cw</turningDirection>
+      <timeConstantUp>0.0125</timeConstantUp>
+      <timeConstantDown>0.025</timeConstantDown>
+      <maxRotVelocity>1000</maxRotVelocity>
+      <motorConstant>8.54858e-06</motorConstant>
+      <momentConstant>0.016</momentConstant>
+      <commandSubTopic>gazebo/command/motor_speed</commandSubTopic>
+      <actuator_number>2</actuator_number>
+      <rotorDragCoefficient>8.06428e-05</rotorDragCoefficient>
+      <rollingMomentCoefficient>1e-06</rollingMomentCoefficient>
+      <motorSpeedPubTopic>motor_speed/2</motorSpeedPubTopic>
+      <rotorVelocitySlowdownSim>10</rotorVelocitySlowdownSim>
+      <motorType>velocity</motorType>
+    </plugin>
+    <plugin filename="gz-sim-multicopter-motor-model-system"
+            name="gz::sim::systems::MulticopterMotorModel">
+      <robotNamespace>dron_target3</robotNamespace>
+      <jointName>rotor_3_joint</jointName>
+      <linkName>rotor_3</linkName>
+      <turningDirection>cw</turningDirection>
+      <timeConstantUp>0.0125</timeConstantUp>
+      <timeConstantDown>0.025</timeConstantDown>
+      <maxRotVelocity>1000</maxRotVelocity>
+      <motorConstant>8.54858e-06</motorConstant>
+      <momentConstant>0.016</momentConstant>
+      <commandSubTopic>gazebo/command/motor_speed</commandSubTopic>
+      <actuator_number>3</actuator_number>
+      <rotorDragCoefficient>8.06428e-05</rotorDragCoefficient>
+      <rollingMomentCoefficient>1e-06</rollingMomentCoefficient>
+      <motorSpeedPubTopic>motor_speed/3</motorSpeedPubTopic>
+      <rotorVelocitySlowdownSim>10</rotorVelocitySlowdownSim>
+      <motorType>velocity</motorType>
+    </plugin>
+
+    <plugin filename="gz-sim-multicopter-control-system"
+            name="gz::sim::systems::MulticopterVelocityControl">
+      <robotNamespace>dron_target3</robotNamespace>
+      <commandSubTopic>cmd_vel</commandSubTopic>
+      <enableSubTopic>velocity_controller/enable</enableSubTopic>
+      <comLinkName>base_link</comLinkName>
+      <velocityGain>2.7 2.7 2.7</velocityGain>
+      <attitudeGain>2 3 0.15</attitudeGain>
+      <angularRateGain>0.4 0.52 0.18</angularRateGain>
+      <maximumLinearAcceleration>2 2 2</maximumLinearAcceleration>
+      <maximumLinearVelocity>10 10 30</maximumLinearVelocity>
+      <maximumAngularVelocity>3 3 2</maximumAngularVelocity>
+      <rotorConfiguration>
+        <rotor>
+          <jointName>rotor_0_joint</jointName>
+          <forceConstant>8.54858e-06</forceConstant>
+          <momentConstant>0.016</momentConstant>
+          <direction>1</direction>
+        </rotor>
+        <rotor>
+          <jointName>rotor_1_joint</jointName>
+          <forceConstant>8.54858e-06</forceConstant>
+          <momentConstant>0.016</momentConstant>
+          <direction>1</direction>
+        </rotor>
+        <rotor>
+          <jointName>rotor_2_joint</jointName>
+          <forceConstant>8.54858e-06</forceConstant>
+          <momentConstant>0.016</momentConstant>
+          <direction>-1</direction>
+        </rotor>
+        <rotor>
+          <jointName>rotor_3_joint</jointName>
+          <forceConstant>8.54858e-06</forceConstant>
+          <momentConstant>0.016</momentConstant>
+          <direction>-1</direction>
+        </rotor>
+      </rotorConfiguration>
+    </plugin>
+
+    <plugin filename="gz-sim-odometry-publisher-system"
+            name="gz::sim::systems::OdometryPublisher">
+      <odom_frame>odom</odom_frame>
+      <robot_base_frame>dron_target3/base_link</robot_base_frame>
+      <tf_topic>/model/dron_target3/tf</tf_topic>
+      <tf_topic>/model/dron_target3/tf</tf_topic>
+      <dimensions>3</dimensions>
+    </plugin>
+  </model>
+</sdf>
